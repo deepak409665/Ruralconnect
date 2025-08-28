@@ -42,7 +42,7 @@ export function StatusTracker() {
       case "approved": return "APPROVED";
       case "completed": return "COMPLETED";
       case "rejected": return "REJECTED";
-      default: return status.toUpperCase();
+      default: return status ? status.toUpperCase() : "UNKNOWN";
     }
   };
 

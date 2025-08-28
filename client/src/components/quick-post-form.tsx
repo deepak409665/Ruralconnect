@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,13 +12,16 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { insertIdeaSchema, type InsertIdea } from "@shared/schema";
 import { authService } from "@/lib/auth";
-import { Edit, Image, Mic, Paperclip } from "lucide-react";
+import { Edit, Image, Mic, Paperclip, X } from "lucide-react";
 
 export function QuickPostForm() {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isRecording, setIsRecording] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch categories
   const { data: categories } = useQuery({
@@ -58,6 +61,7 @@ export function QuickPostForm() {
       queryClient.invalidateQueries({ queryKey: ["/api/ideas"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       form.reset();
+      setSelectedFiles([]);
       toast({
         title: "Idea posted successfully!",
         description: "Your idea has been shared with the community.",
@@ -79,7 +83,29 @@ export function QuickPostForm() {
     formData.append("categoryId", data.categoryId || "");
     formData.append("priority", data.priority || "medium");
     
+    // Add selected files
+    selectedFiles.forEach((file) => {
+      formData.append("files", file);
+    });
+    
     createIdeaMutation.mutate(formData);
+  };
+
+  const handleImageUpload = () => {
+    imageInputRef.current?.click();
+  };
+
+  const handleFileUpload = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    setSelectedFiles(prev => [...prev, ...files]);
+  };
+
+  const removeFile = (index: number) => {
+    setSelectedFiles(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleVoiceInput = () => {
@@ -225,11 +251,52 @@ export function QuickPostForm() {
               )}
             />
             
+            {/* File upload inputs (hidden) */}
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleFileChange}
+              className="hidden"
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              onChange={handleFileChange}
+              className="hidden"
+            />
+
+            {/* Selected files display */}
+            {selectedFiles.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium">Selected Files:</h4>
+                <div className="space-y-1">
+                  {selectedFiles.map((file, index) => (
+                    <div key={index} className="flex items-center justify-between p-2 bg-muted rounded">
+                      <span className="text-sm truncate">{file.name}</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeFile(index)}
+                        className="h-6 w-6 p-0"
+                      >
+                        <X className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap gap-3">
               <Button 
                 type="button" 
                 variant="outline" 
                 className="flex items-center space-x-2"
+                onClick={handleImageUpload}
                 data-testid="button-addImage"
               >
                 <Image className="w-4 h-4" />
@@ -252,6 +319,7 @@ export function QuickPostForm() {
                 type="button" 
                 variant="outline" 
                 className="flex items-center space-x-2"
+                onClick={handleFileUpload}
                 data-testid="button-attachFile"
               >
                 <Paperclip className="w-4 h-4" />
