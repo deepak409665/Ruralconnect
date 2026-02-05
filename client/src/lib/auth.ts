@@ -1,6 +1,6 @@
 import { type User, type LoginData, type RegisterData } from "@shared/schema";
 
-const API_BASE = "";
+const API_BASE = "https://ruralconnect-1-qny2.onrender.com";
 
 class AuthService {
   private token: string | null = null;
