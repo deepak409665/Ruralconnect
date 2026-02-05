@@ -4,7 +4,7 @@ import { authService } from "@/lib/auth";
 
 interface AuthContextType {
   user: User | null;
-  login: (data: LoginData) => Promise<void>;
+  login: (data: LoginData | { user: User; token: string }) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => void;
   isLoading: boolean;
@@ -32,11 +32,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initAuth();
   }, []);
 
-  const login = async (data: LoginData) => {
+  const login = async (data: LoginData | { user: User; token: string }) => {
     setIsLoading(true);
     try {
-      const result = await authService.login(data);
-      setUser(result.user);
+      if ('user' in data && 'token' in data) {
+        // Direct user/token provided (for role switching)
+        localStorage.setItem('token', data.token);
+        setUser(data.user);
+      } else {
+        // Regular login
+        const result = await authService.login(data as LoginData);
+        setUser(result.user);
+      }
     } finally {
       setIsLoading(false);
     }

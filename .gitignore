@@ -1,6 +1,17 @@
+# dependencies
 node_modules
+
+# build output
 dist
+
+# local / generated
+.local
+uploads
+
+# misc
 .DS_Store
-server/public
-vite.config.ts.*
+.env
 *.tar.gz
+
+# editor / experiments
+yt series c++

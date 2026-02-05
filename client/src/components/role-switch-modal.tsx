@@ -3,6 +3,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { 
   User, 
   Lightbulb, 
@@ -28,7 +31,46 @@ import {
 
 export function RoleSwitchModal() {
   const [isOpen, setIsOpen] = useState(false);
-  const { user } = useAuth();
+  const { user, login } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const switchRoleMutation = useMutation({
+    mutationFn: async (newRole: string) => {
+      const response = await fetch(`/api/auth/switch-role`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${localStorage.getItem("token")}`,
+        },
+        body: JSON.stringify({ role: newRole }),
+      });
+      if (!response.ok) throw new Error("Failed to switch role");
+      return response.json();
+    },
+    onSuccess: (data) => {
+      login(data.user, data.token);
+      queryClient.invalidateQueries();
+      setIsOpen(false);
+      toast({
+        title: "Role switched successfully",
+        description: `You are now viewing as ${data.user.role}`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Role switch failed",
+        description: "Unable to switch role. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleRoleSwitch = (roleKey: string) => {
+    if (user?.role !== roleKey) {
+      switchRoleMutation.mutate(roleKey);
+    }
+  };
 
   const roles = [
     {
@@ -151,10 +193,12 @@ export function RoleSwitchModal() {
                       role.key === 'government' ? 'bg-chart-3 text-white' :
                       'bg-destructive text-destructive-foreground'
                     }`}
-                    disabled={user?.role === role.key}
+                    disabled={user?.role === role.key || switchRoleMutation.isPending}
+                    onClick={() => handleRoleSwitch(role.key)}
                     data-testid={`button-switch-${role.key}`}
                   >
-                    {user?.role === role.key ? "Current View" : `Switch to ${role.title.split(' ')[0]} View`}
+                    {switchRoleMutation.isPending ? "Switching..." : 
+                     user?.role === role.key ? "Current View" : `Switch to ${role.title.split(' ')[0]} View`}
                   </Button>
                 </CardContent>
               </Card>
